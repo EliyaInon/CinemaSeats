@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>הסדרן/ית - משחק מיקום על הקנבס</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Rubik', Arial, sans-serif;
+    background: linear-gradient(160deg, #ffe6f0 0%, #e6e0ff 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #app { width: 100%; max-width: 860px; }
+
+  h1 {
+    text-align: center;
+    font-size: 26px;
+    font-weight: 800;
+    color: #5a3d8a;
+    margin: 0 0 16px;
+  }
+
+  #startOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(90, 61, 138, 0.92);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    z-index: 100;
+    text-align: center;
+    padding: 20px;
+  }
+  #startOverlay p { font-size: 16px; max-width: 420px; margin: 0; }
+  #startBtn {
+    background: #ffd166;
+    color: #5a3d8a;
+    border: none;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 20px;
+    padding: 14px 40px;
+    border-radius: 30px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #d4a537;
+  }
+  #startBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d4a537; }
+
+  .row-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; color: #6b5b8a; font-weight: 600; }
+
+  #familyHeading {
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #a05d78;
+    margin-bottom: 6px;
+    display: none;
+  }
+
+  #ticketsContainer {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .ticket-card {
+    position: relative;
+    background: white;
+    border-radius: 16px;
+    padding: 12px 18px;
+    box-shadow: 0 5px 0 #e5c7f0;
+    flex: 1 1 220px;
+    min-width: 200px;
+  }
+  .ticket-card.done { opacity: 0.45; }
+  .ticket-badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    color: white;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ticket-human { font-size: 20px; font-weight: 800; color: #5a3d8a; margin-bottom: 4px; }
+  .ticket-code-line { font-family: 'Courier New', monospace; font-size: 14px; color: #d8639b; font-weight: 600; }
+
+  #msg { min-height: 22px; text-align: center; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+
+  #theater {
+    position: relative;
+    background: #fff;
+    border-radius: 20px;
+    padding: 24px 20px 100px;
+    box-shadow: 0 6px 0 #e5c7f0;
+    direction: ltr;
+    overflow: hidden;
+  }
+
+  #screen {
+    background: linear-gradient(180deg, #4a3d6b, #6b5b8a);
+    color: white;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    padding: 10px 0;
+    border-radius: 10px;
+    margin-bottom: 26px;
+    direction: rtl;
+  }
+
+  #grid {
+    display: grid;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  #theaterDim {
+    position: absolute;
+    inset: 0;
+    background: #05030a;
+    opacity: 0;
+    transition: opacity 1.4s ease;
+    pointer-events: none;
+    z-index: 6;
+    border-radius: 20px;
+  }
+  #theaterDim.active { opacity: .62; }
+
+  #screen.lit {
+    background: linear-gradient(120deg, #ffe9a8, #ffd166, #fff3cc, #ffd166);
+    background-size: 300% 300%;
+    animation: screenGlow 3s ease-in-out infinite;
+    box-shadow: 0 0 45px 12px rgba(255, 209, 102, .55);
+    color: #4a3d6b;
+  }
+  @keyframes screenGlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .seat {
+    width: 62px;
+    height: 54px;
+    position: relative;
+  }
+  .seat-back {
+    position: absolute;
+    top: 0; left: 6px; right: 6px;
+    height: 34px;
+    background: #ffd6e0;
+    border: 3px solid #f3a9c0;
+    border-radius: 10px 10px 3px 3px;
+    transition: background .2s, border-color .2s;
+  }
+  .seat-cushion {
+    position: absolute;
+    bottom: 6px; left: 10px; right: 10px;
+    height: 12px;
+    background: #f3a9c0;
+    border-radius: 4px;
+    transition: background .2s;
+  }
+  .seat-arm {
+    position: absolute;
+    top: 6px; width: 9px; height: 26px;
+    background: #ffd6e0;
+    border: 3px solid #f3a9c0;
+    border-radius: 4px;
+    transition: background .2s, border-color .2s;
+  }
+  .seat-arm.left { left: -6px; }
+  .seat-arm.right { right: -6px; }
+  .seat-label {
+    position: absolute;
+    top: 8px; left: 0; right: 0;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #a05d78;
+    user-select: none;
+    pointer-events: none;
+  }
+  .seat-face {
+    position: absolute;
+    top: 4px; left: 0; right: 0;
+    text-align: center;
+    font-size: 18px;
+    pointer-events: none;
+  }
+  .seat.correct .seat-back, .seat.correct .seat-arm { background: #d7ecb0; border-color: #9cc95f; }
+  .seat.correct .seat-cushion { background: #9cc95f; }
+  .seat.wrong .seat-back, .seat.wrong .seat-arm { background: #ffc9c9; border-color: #e77676; }
+  .seat.wrong .seat-cushion { background: #e77676; }
+
+  .usher {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    cursor: grab;
+    touch-action: none;
+    z-index: 5;
+    user-select: none;
+  }
+  .usher:active { cursor: grabbing; }
+  .usher .head {
+    position: absolute; top: 0; left: 11px; width: 24px; height: 24px;
+    border-radius: 50%;
+  }
+  .usher .body {
+    position: absolute; top: 18px; left: 3px; width: 40px; height: 28px;
+    border-radius: 20px 20px 10px 10px;
+  }
+  .usher .badge {
+    position: absolute; top: -8px; left: 15px; width: 18px; height: 18px;
+    border-radius: 50%; color: white; font-size: 10px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #hint { text-align: center; font-size: 13px; color: #8a7aa3; margin-top: 14px; }
+
+  #endCard {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.97);
+    border-radius: 20px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    z-index: 10;
+  }
+  #endCard h2 { color: #5a3d8a; font-size: 26px; margin: 0; }
+  #endCard p { color: #6b5b8a; font-size: 16px; margin: 0; }
+  #restartBtn {
+    margin-top: 10px;
+    background: #a98bdb;
+    color: white;
+    border: none;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 10px 24px;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+
+  #musicToggle {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    background: white;
+    border: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    box-shadow: 0 3px 0 #e5c7f0;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<div id="startOverlay">
+  <h1 style="color:white;">הסדרן/ית באולם הקולנוע</h1>
+  <p>עזרו לסדרן להושיב את כל 10 הצופים במושבים המתאימים, כדי שיוכל להתחיל את ההקרנה. שורה = ציר Y, מספר כסא = ציר X - בדיוק כמו בקוד.</p>
+  <button id="startBtn">בואי נתחיל!</button>
+</div>
+
+<button id="musicToggle" title="הפעלה/השתקה של המוזיקה">🔊</button>
+
+<audio id="bgMusic" loop>
+  <source src="cinema_ambience.mp3" type="audio/mpeg">
+</audio>
+
+<div id="app">
+  <h1>הסדרן/ית באולם הקולנוע</h1>
+
+  <div class="row-between">
+    <span id="progress">סבב 1 מתוך 8</span>
+    <span id="score">הושיבו: 0 מתוך 10</span>
+  </div>
+
+  <div id="familyHeading"></div>
+  <div id="ticketsContainer"></div>
+
+  <div id="msg"></div>
+
+  <div id="theater">
+    <div id="screen">מסך</div>
+    <div id="grid"></div>
+    <div id="charStage"></div>
+    <div id="theaterDim"></div>
+    <div id="endCard">
+      <h2>כל הכבוד! 🎉</h2>
+      <p id="endText"></p>
+      <button id="restartBtn">לשחק שוב</button>
+    </div>
+  </div>
+
+  <div id="hint">גררי כל דמות אל הכיסא שכתוב על הכרטיס שלה</div>
+</div>
+
+<script>
+(function () {
+  var ROWS = 4, COLS = 6;
+  var TOTAL_VIEWERS = 10;
+  var totalRounds = 8;
+  var level1Count = 3, level2Count = 3, familySize = 4;
+  var roundIdx = 0;
+  var correctSeated = 0;
+
+  function computeRoundPlan() {
+    familySize = 2 + Math.floor(Math.random() * 3); // 2, 3 או 4 - "זוג" או "משפחה"
+    var singleTotal = TOTAL_VIEWERS - familySize;
+    level1Count = Math.ceil(singleTotal / 2);
+    level2Count = singleTotal - level1Count;
+    totalRounds = level1Count + level2Count + 1;
+  }
+  var occupied = {}; // "r_c" -> true, קבוע לאורך כל המשחק - אף פעם לא מתאפס
+
+  var seatEls = {};
+  var grid = document.getElementById('grid');
+  var theater = document.getElementById('theater');
+  var charStage = document.getElementById('charStage');
+  var msg = document.getElementById('msg');
+  var progressEl = document.getElementById('progress');
+  var scoreEl = document.getElementById('score');
+  var ticketsContainer = document.getElementById('ticketsContainer');
+  var familyHeading = document.getElementById('familyHeading');
+  var endCard = document.getElementById('endCard');
+  var endText = document.getElementById('endText');
+  var music = document.getElementById('bgMusic');
+  var musicToggle = document.getElementById('musicToggle');
+
+  var palette = ['#a98bdb', '#7cc6c6', '#f2a65a', '#e78fb3'];
+  var currentTickets = []; // {row,col,key,filled,charEl,ticketEl,startLeft,startTop}
+  var draggingIndex = -1;
+  var offsetX = 0, offsetY = 0;
+
+  grid.style.gridTemplateColumns = 'repeat(' + COLS + ', 62px)';
+
+  function buildGrid() {
+    grid.innerHTML = '';
+    seatEls = {};
+    for (var r = 1; r <= ROWS; r++) {
+      for (var c = 1; c <= COLS; c++) {
+        var seat = document.createElement('div');
+        seat.className = 'seat';
+        seat.dataset.row = r;
+        seat.dataset.col = c;
+        seat.innerHTML =
+          '<div class="seat-arm left"></div>' +
+          '<div class="seat-arm right"></div>' +
+          '<div class="seat-back"></div>' +
+          '<div class="seat-cushion"></div>' +
+          '<div class="seat-label"></div>' +
+          '<div class="seat-face"></div>';
+        grid.appendChild(seat);
+        seatEls[r + '_' + c] = seat;
+      }
+    }
+  }
+
+  function levelForRound(idx) {
+    if (idx < level1Count) return 1;
+    if (idx < level1Count + level2Count) return 2;
+    return 3;
+  }
+
+  function updateSeatLabels(level) {
+    var show = (level === 1);
+    Object.keys(seatEls).forEach(function (k) {
+      seatEls[k].querySelector('.seat-label').textContent = show ? k.replace('_', '-') : '';
+    });
+  }
+
+  function freeSeat(r, c) { return !occupied[r + '_' + c]; }
+
+  function pickSingleFreeSeat() {
+    var free = [];
+    for (var r = 1; r <= ROWS; r++)
+      for (var c = 1; c <= COLS; c++)
+        if (freeSeat(r, c)) free.push({ row: r, col: c });
+    if (free.length === 0) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  function pickFamilyTargets(size) {
+    for (var attempt = 0; attempt < 30; attempt++) {
+      var r = 1 + Math.floor(Math.random() * ROWS);
+      var maxStart = COLS - size + 1;
+      if (maxStart < 1) continue;
+      var startC = 1 + Math.floor(Math.random() * maxStart);
+      var ok = true;
+      for (var i = 0; i < size; i++) {
+        if (!freeSeat(r, startC + i)) { ok = false; break; }
+      }
+      if (ok) {
+        var result = [];
+        for (var i2 = 0; i2 < size; i2++) result.push({ row: r, col: startC + i2 });
+        return result;
+      }
+    }
+    if (size > 2) return pickFamilyTargets(size - 1);
+    var single = pickSingleFreeSeat();
+    return single ? [single] : [];
+  }
+
+  function startRound() {
+    var level = levelForRound(roundIdx);
+    ticketsContainer.innerHTML = '';
+    charStage.innerHTML = '';
+    msg.textContent = '';
+    currentTickets = [];
+    updateSeatLabels(level);
+
+    var targets;
+    if (level === 3) {
+      targets = pickFamilyTargets(familySize);
+      familyHeading.style.display = 'block';
+      familyHeading.textContent = targets.length > 1
+        ? '👨\u200d👩\u200d👧 משפחה מגיעה - ' + targets.length + ' כרטיסים צמודים, שבצי את כולם!'
+        : '🎟️ כרטיס בודד';
+    } else {
+      targets = [pickSingleFreeSeat()];
+      familyHeading.style.display = 'none';
+    }
+
+    targets = targets.filter(function (t) { return t; });
+    if (targets.length === 0) {
+      finishGame();
+      return;
+    }
+
+    var startX = 60 + Math.floor((450 - targets.length * 70) / 2);
+
+    targets.forEach(function (t, idx) {
+      var key = t.row + '_' + t.col;
+      var col = palette[idx % palette.length];
+
+      // כרטיס
+      var ticket = document.createElement('div');
+      ticket.className = 'ticket-card';
+      var badge = document.createElement('div');
+      badge.className = 'ticket-badge';
+      badge.style.background = col;
+      badge.textContent = (idx + 1);
+      ticket.appendChild(badge);
+
+      if (level === 1) {
+        var human = document.createElement('div');
+        human.className = 'ticket-human';
+        human.textContent = 'שורה ' + t.row + ', כסא ' + t.col;
+        ticket.appendChild(human);
+        var code = document.createElement('div');
+        code.className = 'ticket-code-line';
+        code.textContent = 'seat.y = ' + t.row + ';  seat.x = ' + t.col + ';';
+        ticket.appendChild(code);
+      } else {
+        var line1 = document.createElement('div');
+        line1.className = 'ticket-code-line';
+        line1.textContent = 'שורה:  seat.y = ' + t.row + ';';
+        var line2 = document.createElement('div');
+        line2.className = 'ticket-code-line';
+        line2.style.marginTop = '4px';
+        line2.textContent = 'כסא:  seat.x = ' + t.col + ';';
+        ticket.appendChild(line1);
+        ticket.appendChild(line2);
+      }
+      ticketsContainer.appendChild(ticket);
+
+      // דמות נגררת
+      var charEl = document.createElement('div');
+      charEl.className = 'usher';
+      charEl.innerHTML =
+        '<div class="badge" style="background:' + col + '">' + (idx + 1) + '</div>' +
+        '<div class="head" style="background:#ffd9b3"></div>' +
+        '<div class="body" style="background:' + col + '"></div>';
+      charStage.appendChild(charEl);
+
+      var startLeft = startX + idx * 70;
+      var startTop = 0; // מחושב אחרי מדידת theater
+
+      var ticketData = {
+        row: t.row, col: t.col, key: key, filled: false,
+        charEl: charEl, ticketEl: ticket, startLeft: startLeft, startTop: startTop
+      };
+      currentTickets.push(ticketData);
+
+      charEl.addEventListener('mousedown', function (e) { onDown(e, ticketData); });
+      charEl.addEventListener('touchstart', function (e) { onDown(e, ticketData); }, { passive: false });
+    });
+
+    progressEl.textContent = 'סבב ' + (roundIdx + 1) + ' מתוך ' + totalRounds;
+    setTimeout(placeAllStarts, 30);
+  }
+
+  function placeAllStarts() {
+    var theaterRect = theater.getBoundingClientRect();
+    var bottomY = theaterRect.height - 60;
+    currentTickets.forEach(function (t) {
+      t.startTop = bottomY;
+      t.charEl.style.left = t.startLeft + 'px';
+      t.charEl.style.top = t.startTop + 'px';
+    });
+  }
+
+  function seatCenter(el) {
+    var theaterRect = theater.getBoundingClientRect();
+    var r = el.getBoundingClientRect();
+    return {
+      x: r.left - theaterRect.left + r.width / 2,
+      y: r.top - theaterRect.top + r.height / 2
+    };
+  }
+
+  function getPoint(e) {
+    if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+
+  function onDown(e, ticketData) {
+    if (ticketData.filled) return;
+    draggingIndex = currentTickets.indexOf(ticketData);
+    var p = getPoint(e);
+    var rect = ticketData.charEl.getBoundingClientRect();
+    offsetX = p.x - rect.left;
+    offsetY = p.y - rect.top;
+    ticketData.charEl.style.cursor = 'grabbing';
+    e.preventDefault();
+  }
+
+  function onMove(e) {
+    if (draggingIndex < 0) return;
+    var ticketData = currentTickets[draggingIndex];
+    var p = getPoint(e);
+    var theaterRect = theater.getBoundingClientRect();
+    ticketData.charEl.style.left = (p.x - theaterRect.left - offsetX) + 'px';
+    ticketData.charEl.style.top = (p.y - theaterRect.top - offsetY) + 'px';
+    e.preventDefault();
+  }
+
+  function onUp(e) {
+    if (draggingIndex < 0) return;
+    var ticketData = currentTickets[draggingIndex];
+    draggingIndex = -1;
+    ticketData.charEl.style.cursor = 'grab';
+
+    var charRect = ticketData.charEl.getBoundingClientRect();
+    var theaterRect = theater.getBoundingClientRect();
+    var ux = charRect.left - theaterRect.left + charRect.width / 2;
+    var uy = charRect.top - theaterRect.top + charRect.height / 2;
+
+    var nearestKey = null, nearestDist = 9999;
+    Object.keys(seatEls).forEach(function (k) {
+      var c = seatCenter(seatEls[k]);
+      var d = Math.hypot(c.x - ux, c.y - uy);
+      if (d < nearestDist) { nearestDist = d; nearestKey = k; }
+    });
+
+    if (nearestKey && nearestDist < 45) {
+      var seatEl = seatEls[nearestKey];
+      var center = seatCenter(seatEl);
+
+      if (nearestKey === ticketData.key && !occupied[nearestKey]) {
+        ticketData.charEl.style.left = (center.x - 23) + 'px';
+        ticketData.charEl.style.top = (center.y - 23) + 'px';
+        seatEl.classList.add('correct');
+        seatEl.querySelector('.seat-face').textContent = '🙂';
+        occupied[nearestKey] = true;
+        ticketData.filled = true;
+        ticketData.ticketEl.classList.add('done');
+        ticketData.charEl.style.display = 'none';
+
+        correctSeated++;
+        scoreEl.textContent = 'הושיבו: ' + correctSeated + ' מתוך ' + TOTAL_VIEWERS;
+
+        var remaining = currentTickets.filter(function (t) { return !t.filled; }).length;
+        if (remaining === 0) {
+          msg.style.color = '#5c8a2f';
+          msg.textContent = currentTickets.length > 1 ? 'מצוין! כל הקבוצה התיישבה' : 'מצוין! מצאת את הכיסא הנכון';
+          setTimeout(advanceRound, 1000);
+        } else {
+          msg.style.color = '#5c8a2f';
+          msg.textContent = 'כיסא ' + ticketData.row + '-' + ticketData.col + ' תפוס, עוד ' + remaining + ' להושיב';
+        }
+      } else {
+        if (occupied[nearestKey]) {
+          msg.style.color = '#c1504f';
+          msg.textContent = 'המקום הזה כבר תפוס, נסי מקום אחר';
+        } else {
+          msg.style.color = '#c1504f';
+          msg.textContent = 'לא בדיוק, נסי שוב';
+        }
+        seatEl.classList.add('wrong');
+        setTimeout(function () { seatEl.classList.remove('wrong'); }, 500);
+        ticketData.charEl.style.left = ticketData.startLeft + 'px';
+        ticketData.charEl.style.top = ticketData.startTop + 'px';
+      }
+    } else {
+      ticketData.charEl.style.left = ticketData.startLeft + 'px';
+      ticketData.charEl.style.top = ticketData.startTop + 'px';
+    }
+  }
+
+  function advanceRound() {
+    roundIdx++;
+    if (roundIdx >= totalRounds) { finishGame(); return; }
+    startRound();
+  }
+
+  function finishGame() {
+    endText.textContent = 'עכשיו אפשר להתחיל... צפייה מהנה :)';
+    endCard.style.display = 'flex';
+    ticketsContainer.innerHTML = '';
+    familyHeading.style.display = 'none';
+    msg.textContent = '';
+    document.getElementById('screen').classList.add('lit');
+    document.getElementById('theaterDim').classList.add('active');
+  }
+
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onUp);
+
+  document.getElementById('restartBtn').addEventListener('click', function () {
+    roundIdx = 0; correctSeated = 0; occupied = {};
+    scoreEl.textContent = 'הושיבו: 0 מתוך ' + TOTAL_VIEWERS;
+    endCard.style.display = 'none';
+    document.getElementById('screen').classList.remove('lit');
+    document.getElementById('theaterDim').classList.remove('active');
+    computeRoundPlan();
+    buildGrid();
+    startRound();
+  });
+
+  document.getElementById('startBtn').addEventListener('click', function () {
+    document.getElementById('startOverlay').style.display = 'none';
+    music.play().catch(function () {});
+  });
+
+  var musicOn = true;
+  musicToggle.addEventListener('click', function () {
+    musicOn = !musicOn;
+    if (musicOn) { music.play().catch(function () {}); musicToggle.textContent = '🔊'; }
+    else { music.pause(); musicToggle.textContent = '🔈'; }
+  });
+
+  computeRoundPlan();
+  buildGrid();
+  startRound();
+  window.addEventListener('resize', placeAllStarts);
+})();
+</script>
+
+</body>
+</html>
